@@ -2,6 +2,17 @@
 
 Native Kotlin & Jetpack Compose (Material 3) Android port of [personal-ledger](https://github.com/gskumar-lab/personal-ledger), featuring full feature parity and schema v2 (`data.json`) compatibility for seamless Git sync with the Linux desktop & CLI app.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshot-contacts.png" width="210" alt="Contacts list" /><br/><sub><b>Contacts & Totals</b></sub></td>
+    <td align="center"><img src="docs/screenshot-passbook.png" width="210" alt="Contact passbook" /><br/><sub><b>Passbook & Actions</b></sub></td>
+    <td align="center"><img src="docs/screenshot-daybook.png" width="210" alt="Daybook timeline" /><br/><sub><b>Daybook Timeline</b></sub></td>
+    <td align="center"><img src="docs/screenshot-entry.png" width="210" alt="Log entry dialog" /><br/><sub><b>Log Entry & Preview</b></sub></td>
+  </tr>
+</table>
+
 ## Download & Install
 
 > Requires **Android 8.0 (API 26)** or newer.
@@ -11,6 +22,8 @@ Native Kotlin & Jetpack Compose (Material 3) Android port of [personal-ledger](h
 1. Open [**Latest Release**](https://github.com/gskumar-lab/personal-ledger-mobile/releases/latest) on your Android device or computer.
 2. Download the attached `personal-ledger-v*.apk` file.
 3. Tap the downloaded `.apk` to install (allow **Install unknown apps** when prompted).
+
+> Releases are signed with a persistent release key, so future updates install cleanly **in-place** without uninstalling or losing local data.
 
 ### Option 2: Latest CI Build (GitHub Actions)
 
