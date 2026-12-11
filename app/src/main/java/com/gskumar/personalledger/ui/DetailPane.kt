@@ -105,6 +105,53 @@ fun DetailPane(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val isSettled = account.settled()
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = (if (isSettled) GotGreen else MaterialTheme.colorScheme.primary).copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = if (isSettled) "SETTLED" else "PENDING",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSettled) GotGreen else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (account.isOverdue()) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = GaveRed.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = "OVERDUE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GaveRed,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else if (account.isDueSoon(reminderDays = reminderDays)) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = OverdueAmber.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = "DUE SOON",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OverdueAmber,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     val statusLine = when {
                         rem == 0L -> "Settled"
                         rem > 0L -> "They owe you ${LedgerFormat.formatMinor(rem, currency)}"
@@ -288,13 +335,30 @@ fun DetailPane(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${if (isGave) "You Gave" else "You Got"} · ${entry.date}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isGave) GaveRed else GotGreen,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = (if (isGave) GaveRed else GotGreen).copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = if (isGave) "YOU GAVE" else "YOU GOT",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isGave) GaveRed else GotGreen,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Text(
+                                    text = entry.date,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             if (entry.desc.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = entry.desc,
                                     style = MaterialTheme.typography.bodyMedium

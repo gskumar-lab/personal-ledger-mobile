@@ -195,12 +195,31 @@ fun DaybookView(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold
                                     )
-                                    Text(
-                                        text = "${row.dateLabel} · ${if (isGave) "You Gave" else "You Got"}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isGave) GaveRed else GotGreen
-                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = (if (isGave) GaveRed else GotGreen).copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                text = if (isGave) "YOU GAVE" else "YOU GOT",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isGave) GaveRed else GotGreen,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = row.dateLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     if (row.entry.desc.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = row.entry.desc,
                                             style = MaterialTheme.typography.bodySmall

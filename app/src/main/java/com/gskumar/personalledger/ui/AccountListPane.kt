@@ -1,6 +1,7 @@
 package com.gskumar.personalledger.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,7 +37,9 @@ import com.gskumar.personalledger.data.Account
 import com.gskumar.personalledger.data.LedgerFormat
 import com.gskumar.personalledger.ui.theme.GaveRed
 import com.gskumar.personalledger.ui.theme.GotGreen
+import com.gskumar.personalledger.ui.theme.LedgerGold
 import com.gskumar.personalledger.ui.theme.OverdueAmber
+import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -92,6 +99,20 @@ fun AccountListPane(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val dotColor = when {
+                            account.settled() -> MaterialTheme.colorScheme.outline
+                            overdue -> GaveRed
+                            dueSoon -> LedgerGold
+                            rem > 0L -> GotGreen
+                            else -> GaveRed
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = account.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -120,10 +141,11 @@ fun AccountListPane(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val days = account.daysUntil()
                         val dueText = when {
                             account.settled() -> "Settled · ${account.entries.size} entries"
-                            overdue -> "Overdue (${account.dueDate})"
-                            dueSoon -> "Due ${account.dueDate}"
+                            overdue -> "Due ${account.dueDate} · ${abs(days)}d overdue"
+                            dueSoon -> if (days == 0) "Due today" else "Due ${account.dueDate} · ${days}d left"
                             account.dueDate.isNotEmpty() -> "Due ${account.dueDate}"
                             else -> "${account.entries.size} ${if (account.entries.size == 1) "entry" else "entries"}"
                         }
