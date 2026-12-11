@@ -1,6 +1,40 @@
-# personal-ledger-android
+# personal-ledger-mobile
 
 Native Kotlin & Jetpack Compose (Material 3) Android port of [personal-ledger](https://github.com/gskumar-lab/personal-ledger), featuring full feature parity and schema v2 (`data.json`) compatibility for seamless Git sync with the Linux desktop & CLI app.
+
+## Download & Install
+
+> Requires **Android 8.0 (API 26)** or newer.
+
+### Option 1: Direct APK (GitHub Releases — Recommended)
+
+1. Open [**Latest Release**](https://github.com/gskumar-lab/personal-ledger-mobile/releases/latest) on your Android device or computer.
+2. Download the attached `personal-ledger-v*.apk` file.
+3. Tap the downloaded `.apk` to install (allow **Install unknown apps** when prompted).
+
+### Option 2: Latest CI Build (GitHub Actions)
+
+If you want the latest build from `main` between releases:
+
+- **Browser:** Open [**Android CI runs**](https://github.com/gskumar-lab/personal-ledger-mobile/actions/workflows/android.yml), pick the latest green run, and download the **`personal-ledger-debug-apk`** artifact *(requires a GitHub login)*.
+- **GitHub CLI:**
+  ```bash
+  gh run download --repo gskumar-lab/personal-ledger-mobile --name personal-ledger-debug-apk
+  ```
+  Then install `app-debug.apk` via `adb install app-debug.apk` or by transferring it to your phone.
+
+### Option 3: Build from Source
+
+Requires **JDK 17**, **Android SDK (API 35)**, and **Gradle 8.10+**:
+
+```bash
+git clone https://github.com/gskumar-lab/personal-ledger-mobile.git
+cd personal-ledger-mobile
+gradle testDebugUnitTest
+gradle assembleDebug
+```
+
+The APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Features
 
@@ -13,13 +47,13 @@ Native Kotlin & Jetpack Compose (Material 3) Android port of [personal-ledger](h
 - **Git Sync (JGit):** Compatible with Linux `data.json` schema v2, supporting HTTPS PAT authentication, auto-sync, **smart 3-way JSON merge**, and manual conflict resolution (`Keep local` / `Keep remote` / `Abort`).
 - **Undo / Redo & Settings:** Snapshot undo/redo history, customizable currency symbol (`₹`, `$`, `€`, `£`, `¥`, or custom), reminder window, and text scaling (`85%`–`150%`).
 
-## Building & Testing
+## Syncing with Linux `personal-ledger`
 
-Requires JDK 17, Android SDK (API 35), and Gradle 8.10+:
+1. Create a **Fine-grained Personal Access Token** on GitHub scoped **only** to your ledger data repository with **Contents: Read and write**.
+2. In the Android app, tap the **Git Sync** (cloud) icon in the top bar.
+3. Enter your data repository's HTTPS URL (`https://github.com/<user>/<repo>.git`), your GitHub username, and the PAT.
+4. Tap **Save remote**, then **Use remote** (to pull an existing `data.json` with a local backup) or **Sync now** (to merge and push).
 
-```bash
-gradle testDebugUnitTest
-gradle assembleDebug
-```
+## License
 
-GitHub Actions (`.github/workflows/android.yml`) automatically runs unit tests and builds the debug APK on every push and pull request.
+Licensed under the [MIT License](https://github.com/gskumar-lab/personal-ledger/blob/main/LICENSE).
