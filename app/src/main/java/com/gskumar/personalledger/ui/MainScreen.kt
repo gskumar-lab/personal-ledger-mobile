@@ -1,6 +1,7 @@
 package com.gskumar.personalledger.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -628,6 +629,8 @@ fun MainScreen(
             notificationHour = state.notificationHour,
             notifyOverdueOnly = state.notifyOverdueOnly,
             notifySyncAlerts = state.notifySyncAlerts,
+            checkingForUpdate = state.checkingForUpdate,
+            updateStatusMessage = state.updateStatusMessage,
             onCurrencyChange = { viewModel.setCurrency(it) },
             onReminderDaysChange = { viewModel.setReminderDays(it) },
             onTextSizeChange = { viewModel.setTextSize(it) },
@@ -636,7 +639,26 @@ fun MainScreen(
             onNotifyOverdueOnlyChange = { viewModel.setNotifyOverdueOnly(it) },
             onNotifySyncAlertsChange = { viewModel.setNotifySyncAlerts(it) },
             onSendTestNotification = { viewModel.sendTestNotification() },
+            onCheckForUpdates = { viewModel.checkForUpdates() },
             onDismiss = { showSettingsDialog = false }
+        )
+    }
+
+    val availUpdate = state.availableUpdate
+    if (availUpdate != null) {
+        UpdateDialog(
+            update = availUpdate,
+            downloading = state.downloadingUpdate,
+            progress = state.downloadProgress,
+            onDownloadAndInstall = {
+                viewModel.downloadAndInstallUpdate(availUpdate) { installIntent ->
+                    context.startActivity(installIntent)
+                }
+            },
+            onOpenBrowser = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(availUpdate.releasePageUrl)))
+            },
+            onDismiss = { viewModel.dismissUpdateDialog() }
         )
     }
 }

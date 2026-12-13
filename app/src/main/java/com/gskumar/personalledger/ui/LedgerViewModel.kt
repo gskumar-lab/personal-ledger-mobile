@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.gskumar.personalledger.BuildConfig
 import com.gskumar.personalledger.data.Account
 import com.gskumar.personalledger.data.ConflictChoice
 import com.gskumar.personalledger.data.DaybookRange
@@ -22,6 +23,8 @@ import com.gskumar.personalledger.data.NoticeKind
 import com.gskumar.personalledger.data.PdfExporter
 import com.gskumar.personalledger.data.SettingsStore
 import com.gskumar.personalledger.data.SortMode
+import com.gskumar.personalledger.data.UpdateCheckResult
+import com.gskumar.personalledger.data.UpdateChecker
 import com.gskumar.personalledger.notifications.LedgerNotifier
 import com.gskumar.personalledger.notifications.ReminderDigest
 import com.gskumar.personalledger.notifications.ReminderScheduler
@@ -72,7 +75,12 @@ data class LedgerUiState(
     val notificationsEnabled: Boolean = false,
     val notificationHour: Int = 9,
     val notifyOverdueOnly: Boolean = false,
-    val notifySyncAlerts: Boolean = true
+    val notifySyncAlerts: Boolean = true,
+    val checkingForUpdate: Boolean = false,
+    val updateStatusMessage: String? = null,
+    val availableUpdate: UpdateCheckResult.UpdateAvailable? = null,
+    val downloadingUpdate: Boolean = false,
+    val downloadProgress: Int? = null
 )
 
 class LedgerViewModel(application: Application) : AndroidViewModel(application) {
@@ -364,6 +372,84 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         hour < 12 -> "$hour:00 AM"
         hour == 12 -> "12:00 PM"
         else -> "${hour - 12}:00 PM"
+    }
+
+    fun checkForUpdates() {
+        if (_uiState.value.checkingForUpdate) return
+        _uiState.value = _uiState.value.copy(
+            checkingForUpdate = true,
+            updateStatusMessage = null
+        )
+        viewModelScope.launch {
+            val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+            res.onSuccess { result ->
+                when (result) {
+                    is UpdateCheckResult.UpToDate -> {
+                        _uiState.value = _uiState.value.copy(
+                            checkingForUpdate = false,
+                            updateStatusMessage = "You're up to date (v${result.currentVersion})."
+                        )
+                    }
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        _uiState.value = _uiState.value.copy(
+                            checkingForUpdate = false,
+                            updateStatusMessage = "Update available: ${result.latestVersion}",
+                            availableUpdate = result
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    checkingForUpdate = false,
+                    updateStatusMessage = "Update check failed: ${err.message}"
+                )
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _uiState.value = _uiState.value.copy(
+            availableUpdate = null,
+            downloadingUpdate = false,
+            downloadProgress = null
+        )
+    }
+
+    fun downloadAndInstallUpdate(
+        update: UpdateCheckResult.UpdateAvailable,
+        onReadyToInstall: (Intent) -> Unit
+    ) {
+        val apkUrl = update.apkUrl ?: return
+        if (_uiState.value.downloadingUpdate) return
+        _uiState.value = _uiState.value.copy(
+            downloadingUpdate = true,
+            downloadProgress = 0
+        )
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val target = File(File(app.cacheDir, "exports"), "personal-ledger-update.apk")
+            val res = UpdateChecker.downloadApk(apkUrl, target) { pct ->
+                _uiState.value = _uiState.value.copy(downloadProgress = pct)
+            }
+            res.onSuccess { file ->
+                _uiState.value = _uiState.value.copy(
+                    downloadingUpdate = false,
+                    downloadProgress = 100
+                )
+                val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                onReadyToInstall(installIntent)
+            }.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    downloadingUpdate = false,
+                    downloadProgress = null,
+                    updateStatusMessage = "Download failed: ${err.message}"
+                )
+            }
+        }
     }
 
     fun whatsappDefaultMessage(accountId: String): String = engine.whatsappMessage(accountId)

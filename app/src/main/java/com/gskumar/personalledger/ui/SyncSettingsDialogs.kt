@@ -40,9 +40,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.gskumar.personalledger.BuildConfig
 import com.gskumar.personalledger.data.ConflictChoice
 import com.gskumar.personalledger.data.GitSyncState
 import com.gskumar.personalledger.data.SettingsStore
+import com.gskumar.personalledger.data.UpdateCheckResult
 import com.gskumar.personalledger.notifications.LedgerNotifier
 import com.gskumar.personalledger.ui.theme.GaveRed
 import com.gskumar.personalledger.ui.theme.GotGreen
@@ -311,6 +313,8 @@ fun SettingsDialog(
     notificationHour: Int,
     notifyOverdueOnly: Boolean,
     notifySyncAlerts: Boolean,
+    checkingForUpdate: Boolean,
+    updateStatusMessage: String?,
     onCurrencyChange: (String) -> Unit,
     onReminderDaysChange: (Int) -> Unit,
     onTextSizeChange: (Int) -> Unit,
@@ -319,6 +323,7 @@ fun SettingsDialog(
     onNotifyOverdueOnlyChange: (Boolean) -> Unit,
     onNotifySyncAlertsChange: (Boolean) -> Unit,
     onSendTestNotification: () -> Unit,
+    onCheckForUpdates: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -482,10 +487,106 @@ fun SettingsDialog(
                         )
                     }
                 }
+
+                HorizontalDivider()
+                Text("App updates", fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Installed version: v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = onCheckForUpdates,
+                    enabled = !checkingForUpdate,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (checkingForUpdate) "Checking GitHub Releases…" else "Check for updates")
+                }
+                if (checkingForUpdate) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                if (!updateStatusMessage.isNullOrEmpty()) {
+                    Text(
+                        text = updateStatusMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (updateStatusMessage.startsWith("Update check failed")) GaveRed else GotGreen
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Done") }
+        }
+    )
+}
+
+@Composable
+fun UpdateDialog(
+    update: UpdateCheckResult.UpdateAvailable,
+    downloading: Boolean,
+    progress: Int?,
+    onDownloadAndInstall: () -> Unit,
+    onOpenBrowser: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!downloading) onDismiss() },
+        title = { Text("Update available (${update.latestVersion})") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Current: v${update.currentVersion} → Latest: ${update.latestVersion}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = GotGreen
+                )
+                if (update.releaseNotes.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp)
+                    ) {
+                        Text(
+                            text = update.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp).verticalScroll(rememberScrollState())
+                        )
+                    }
+                }
+                if (downloading) {
+                    if (progress != null) {
+                        LinearProgressIndicator(
+                            progress = { progress / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "Downloading APK… $progress%",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text("Downloading APK…", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (update.apkUrl != null) {
+                Button(onClick = onDownloadAndInstall, enabled = !downloading) {
+                    Text(if (downloading) "Downloading…" else "Download & Install")
+                }
+            } else {
+                Button(onClick = onOpenBrowser) { Text("Open Release") }
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onOpenBrowser, enabled = !downloading) { Text("Release page") }
+                TextButton(onClick = onDismiss, enabled = !downloading) { Text("Later") }
+            }
         }
     )
 }

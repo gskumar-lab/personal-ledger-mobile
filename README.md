@@ -58,7 +58,7 @@ The APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.
 - **Reminders & WhatsApp:** Overdue and upcoming accounts within a configurable window (`3`, `7`, `14`, `30` days), optional daily notification digest at your chosen time with deep-link/WhatsApp actions, plus pre-filled, editable WhatsApp reminder messages.
 - **Exports:** Single-contact **Statement PDF** and full ledger **Summary CSV**, **Entries CSV**, and **Full PDF Statement** via Android Share Sheet or Save to Device (Storage Access Framework).
 - **Git Sync (JGit):** Compatible with Linux `data.json` schema v2, supporting HTTPS PAT authentication, auto-sync, **smart 3-way JSON merge**, and manual conflict resolution (`Keep local` / `Keep remote` / `Abort`).
-- **Undo / Redo & Settings:** Snapshot undo/redo history, customizable currency symbol (`₹`, `$`, `€`, `£`, `¥`, or custom), reminder window, and text scaling (`85%`–`150%`).
+- **Undo / Redo & Settings:** Snapshot undo/redo history, customizable currency symbol (`₹`, `$`, `€`, `£`, `¥`, or custom), reminder window, text scaling (`85%`–`150%`), and in-app **Check for updates** via GitHub Releases.
 
 ## Syncing with Linux `personal-ledger`
 
