@@ -1,5 +1,9 @@
 package com.gskumar.personalledger.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -38,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.gskumar.personalledger.data.ConflictChoice
 import com.gskumar.personalledger.data.GitSyncState
 import com.gskumar.personalledger.data.SettingsStore
+import com.gskumar.personalledger.notifications.LedgerNotifier
 import com.gskumar.personalledger.ui.theme.GaveRed
 import com.gskumar.personalledger.ui.theme.GotGreen
 
@@ -301,12 +307,35 @@ fun SettingsDialog(
     currency: String,
     reminderDays: Int,
     textSizePercent: Int,
+    notificationsEnabled: Boolean,
+    notificationHour: Int,
+    notifyOverdueOnly: Boolean,
+    notifySyncAlerts: Boolean,
     onCurrencyChange: (String) -> Unit,
     onReminderDaysChange: (Int) -> Unit,
     onTextSizeChange: (Int) -> Unit,
+    onNotificationsEnabledChange: (Boolean) -> Unit,
+    onNotificationHourChange: (Int) -> Unit,
+    onNotifyOverdueOnlyChange: (Boolean) -> Unit,
+    onNotifySyncAlertsChange: (Boolean) -> Unit,
+    onSendTestNotification: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var customCurrency by remember(currency) { mutableStateOf(currency) }
+    var permissionDeniedNote by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            permissionDeniedNote = false
+            onNotificationsEnabledChange(true)
+        } else {
+            permissionDeniedNote = true
+            onNotificationsEnabledChange(false)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -349,6 +378,96 @@ fun SettingsDialog(
                             onClick = { onReminderDaysChange(days) },
                             label = { Text("${days}d") }
                         )
+                    }
+                }
+
+                HorizontalDivider()
+                Text("Notifications", fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Enable notifications")
+                        Text(
+                            "Daily digest for due & overdue accounts",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = notificationsEnabled,
+                        onCheckedChange = { wantEnabled ->
+                            if (!wantEnabled) {
+                                permissionDeniedNote = false
+                                onNotificationsEnabledChange(false)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !LedgerNotifier.hasPermission(context)
+                            ) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                permissionDeniedNote = false
+                                onNotificationsEnabledChange(true)
+                            }
+                        }
+                    )
+                }
+
+                if (permissionDeniedNote) {
+                    Text(
+                        text = "Notification permission was denied. Allow notifications in Android Settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GaveRed
+                    )
+                }
+
+                if (notificationsEnabled) {
+                    Text("Daily reminder time", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SettingsStore.NOTIFICATION_HOUR_PRESETS.forEach { hour ->
+                            val label = when {
+                                hour == 0 -> "12 AM"
+                                hour < 12 -> "$hour AM"
+                                hour == 12 -> "12 PM"
+                                else -> "${hour - 12} PM"
+                            }
+                            FilterChip(
+                                selected = notificationHour == hour,
+                                onClick = { onNotificationHourChange(hour) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Text("Notify for", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = !notifyOverdueOnly,
+                            onClick = { onNotifyOverdueOnlyChange(false) },
+                            label = { Text("Overdue & due soon") }
+                        )
+                        FilterChip(
+                            selected = notifyOverdueOnly,
+                            onClick = { onNotifyOverdueOnlyChange(true) },
+                            label = { Text("Overdue only") }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Sync conflict & error alerts", modifier = Modifier.weight(1f))
+                        Switch(checked = notifySyncAlerts, onCheckedChange = onNotifySyncAlertsChange)
+                    }
+
+                    OutlinedButton(
+                        onClick = onSendTestNotification,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Send test notification")
                     }
                 }
 

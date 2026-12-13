@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,9 +80,19 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+sealed class NotificationLaunchTarget {
+    data object Reminders : NotificationLaunchTarget()
+    data object Sync : NotificationLaunchTarget()
+    data class AccountPassbook(val accountId: String) : NotificationLaunchTarget()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: LedgerViewModel) {
+fun MainScreen(
+    viewModel: LedgerViewModel,
+    launchTarget: NotificationLaunchTarget? = null,
+    onLaunchTargetConsumed: () -> Unit = {}
+) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -103,6 +114,25 @@ fun MainScreen(viewModel: LedgerViewModel) {
     var showSyncDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
+
+    LaunchedEffect(launchTarget) {
+        when (launchTarget) {
+            is NotificationLaunchTarget.Reminders -> {
+                showReminders = true
+                onLaunchTargetConsumed()
+            }
+            is NotificationLaunchTarget.Sync -> {
+                showSyncDialog = true
+                onLaunchTargetConsumed()
+            }
+            is NotificationLaunchTarget.AccountPassbook -> {
+                viewModel.openAccountInContacts(launchTarget.accountId)
+                showMobileDetail = true
+                onLaunchTargetConsumed()
+            }
+            null -> Unit
+        }
+    }
 
     var pendingExportFormat by remember { mutableStateOf("summary") }
     var pendingExportAccountId by remember { mutableStateOf<String?>(null) }
@@ -594,9 +624,18 @@ fun MainScreen(viewModel: LedgerViewModel) {
             currency = state.currency,
             reminderDays = state.reminderDays,
             textSizePercent = state.textSizePercent,
+            notificationsEnabled = state.notificationsEnabled,
+            notificationHour = state.notificationHour,
+            notifyOverdueOnly = state.notifyOverdueOnly,
+            notifySyncAlerts = state.notifySyncAlerts,
             onCurrencyChange = { viewModel.setCurrency(it) },
             onReminderDaysChange = { viewModel.setReminderDays(it) },
             onTextSizeChange = { viewModel.setTextSize(it) },
+            onNotificationsEnabledChange = { viewModel.setNotificationsEnabled(it) },
+            onNotificationHourChange = { viewModel.setNotificationHour(it) },
+            onNotifyOverdueOnlyChange = { viewModel.setNotifyOverdueOnly(it) },
+            onNotifySyncAlertsChange = { viewModel.setNotifySyncAlerts(it) },
+            onSendTestNotification = { viewModel.sendTestNotification() },
             onDismiss = { showSettingsDialog = false }
         )
     }

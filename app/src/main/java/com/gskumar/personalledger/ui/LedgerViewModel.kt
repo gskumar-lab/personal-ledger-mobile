@@ -22,6 +22,9 @@ import com.gskumar.personalledger.data.NoticeKind
 import com.gskumar.personalledger.data.PdfExporter
 import com.gskumar.personalledger.data.SettingsStore
 import com.gskumar.personalledger.data.SortMode
+import com.gskumar.personalledger.notifications.LedgerNotifier
+import com.gskumar.personalledger.notifications.ReminderDigest
+import com.gskumar.personalledger.notifications.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,7 +68,11 @@ data class LedgerUiState(
     val gitUsername: String = "",
     val gitToken: String = "",
     val gitCommitName: String = "Personal Ledger",
-    val gitCommitEmail: String = "ledger@localhost"
+    val gitCommitEmail: String = "ledger@localhost",
+    val notificationsEnabled: Boolean = false,
+    val notificationHour: Int = 9,
+    val notifyOverdueOnly: Boolean = false,
+    val notifySyncAlerts: Boolean = true
 )
 
 class LedgerViewModel(application: Application) : AndroidViewModel(application) {
@@ -82,6 +89,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     init {
         engine.load()
         refreshUiState()
+        ReminderScheduler.syncSchedule(application, settings)
         viewModelScope.launch {
             gitSync.refresh()
             gitSync.state.collect { gs ->
@@ -119,7 +127,11 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             gitUsername = settings.gitUsername,
             gitToken = settings.gitToken,
             gitCommitName = settings.gitCommitName,
-            gitCommitEmail = settings.gitCommitEmail
+            gitCommitEmail = settings.gitCommitEmail,
+            notificationsEnabled = settings.notificationsEnabled,
+            notificationHour = settings.notificationHour,
+            notifyOverdueOnly = settings.notifyOverdueOnly,
+            notifySyncAlerts = settings.notifySyncAlerts
         )
     }
 
@@ -305,6 +317,55 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         refreshUiState()
     }
 
+    fun setNotificationsEnabled(enabled: Boolean) {
+        settings.notificationsEnabled = enabled
+        ReminderScheduler.syncSchedule(getApplication(), settings)
+        refreshUiState()
+    }
+
+    fun setNotificationHour(hour: Int) {
+        settings.notificationHour = hour
+        ReminderScheduler.syncSchedule(getApplication(), settings)
+        refreshUiState()
+    }
+
+    fun setNotifyOverdueOnly(overdueOnly: Boolean) {
+        settings.notifyOverdueOnly = overdueOnly
+        refreshUiState()
+    }
+
+    fun setNotifySyncAlerts(enabled: Boolean) {
+        settings.notifySyncAlerts = enabled
+        refreshUiState()
+    }
+
+    fun sendTestNotification() {
+        val app = getApplication<Application>()
+        val digest = ReminderDigest.buildDigest(
+            accounts = engine.accountsSnapshot(),
+            currency = engine.currency,
+            reminderDays = engine.reminderDays,
+            overdueOnly = settings.notifyOverdueOnly
+        )
+        if (digest != null) {
+            LedgerNotifier.showDigest(app, digest, engine)
+        } else {
+            LedgerNotifier.showTestNotification(
+                app,
+                "Daily digest scheduled for ${formatHourLabel(settings.notificationHour)} (no accounts currently due)."
+            )
+        }
+        engine.setNotice("Test notification sent.", NoticeKind.INFO)
+        refreshUiState()
+    }
+
+    private fun formatHourLabel(hour: Int): String = when {
+        hour == 0 -> "12:00 AM"
+        hour < 12 -> "$hour:00 AM"
+        hour == 12 -> "12:00 PM"
+        else -> "${hour - 12}:00 PM"
+    }
+
     fun whatsappDefaultMessage(accountId: String): String = engine.whatsappMessage(accountId)
 
     fun buildWhatsappIntent(accountId: String, phone: String, message: String): Result<Intent> =
@@ -417,8 +478,24 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             )
             if (res.isSuccess) {
                 engine.setNotice(res.getOrNull() ?: "Sync complete.", NoticeKind.SUCCESS)
-            } else if (!gitSync.state.value.conflict) {
-                engine.setNotice(res.exceptionOrNull()?.message ?: "Sync failed.", NoticeKind.ERROR)
+            } else if (gitSync.state.value.conflict) {
+                if (settings.notificationsEnabled && settings.notifySyncAlerts) {
+                    LedgerNotifier.showSyncAlert(
+                        getApplication(),
+                        "Ledger sync conflict",
+                        "Merge conflict in data.json. Open Sync to choose which side to keep."
+                    )
+                }
+            } else {
+                val errMsg = res.exceptionOrNull()?.message ?: "Sync failed."
+                engine.setNotice(errMsg, NoticeKind.ERROR)
+                if (settings.notificationsEnabled && settings.notifySyncAlerts) {
+                    LedgerNotifier.showSyncAlert(
+                        getApplication(),
+                        "Ledger sync failed",
+                        errMsg
+                    )
+                }
             }
             refreshUiState()
         }

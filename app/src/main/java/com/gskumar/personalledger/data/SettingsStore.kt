@@ -71,14 +71,46 @@ class SettingsStore(context: Context) {
             prefs.edit().putString(KEY_GIT_COMMIT_EMAIL, value.trim()).apply()
         }
 
+    var notificationsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOTIF_ENABLED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIF_ENABLED, value).apply()
+        }
+
+    var notificationHour: Int
+        get() = prefs.getInt(KEY_NOTIF_HOUR, DEFAULT_NOTIF_HOUR).coerceIn(0, 23)
+        set(value) {
+            prefs.edit().putInt(KEY_NOTIF_HOUR, value.coerceIn(0, 23)).apply()
+        }
+
+    var notifyOverdueOnly: Boolean
+        get() = prefs.getBoolean(KEY_NOTIF_OVERDUE_ONLY, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIF_OVERDUE_ONLY, value).apply()
+        }
+
+    var notifySyncAlerts: Boolean
+        get() = prefs.getBoolean(KEY_NOTIF_SYNC_ALERTS, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIF_SYNC_ALERTS, value).apply()
+        }
+
+    var lastDigestDate: String
+        get() = prefs.getString(KEY_LAST_DIGEST_DATE, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_LAST_DIGEST_DATE, value).apply()
+        }
+
     companion object {
         val TEXT_SIZE_STEPS = listOf(85, 100, 115, 130, 150)
         val CURRENCY_PRESETS = listOf("₹", "$", "€", "£", "¥")
         val REMINDER_PRESETS = listOf(3, 7, 14, 30)
+        val NOTIFICATION_HOUR_PRESETS = listOf(8, 9, 12, 18, 20)
 
         private const val DEFAULT_TEXT_SIZE = 100
         private const val DEFAULT_CURRENCY = "₹"
         private const val DEFAULT_REMINDER_DAYS = 7
+        private const val DEFAULT_NOTIF_HOUR = 9
 
         private const val KEY_TEXT_SIZE = "ui_text_size"
         private const val KEY_CURRENCY = "ledger_currency"
@@ -90,6 +122,11 @@ class SettingsStore(context: Context) {
         private const val KEY_GIT_TOKEN = "git_token"
         private const val KEY_GIT_COMMIT_NAME = "git_commit_name"
         private const val KEY_GIT_COMMIT_EMAIL = "git_commit_email"
+        private const val KEY_NOTIF_ENABLED = "notif_enabled"
+        private const val KEY_NOTIF_HOUR = "notif_hour"
+        private const val KEY_NOTIF_OVERDUE_ONLY = "notif_overdue_only"
+        private const val KEY_NOTIF_SYNC_ALERTS = "notif_sync_alerts"
+        private const val KEY_LAST_DIGEST_DATE = "notif_last_digest_date"
 
         fun nearestStep(percent: Int): Int =
             TEXT_SIZE_STEPS.minBy { kotlin.math.abs(it - percent) }
