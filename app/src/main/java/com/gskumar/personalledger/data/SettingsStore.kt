@@ -101,6 +101,27 @@ class SettingsStore(context: Context) {
             prefs.edit().putString(KEY_LAST_DIGEST_DATE, value).apply()
         }
 
+    var appLockType: AppLockType
+        get() = AppLockType.fromWire(prefs.getString(KEY_APP_LOCK_TYPE, AppLockType.NONE.wireValue))
+        set(value) {
+            prefs.edit().putString(KEY_APP_LOCK_TYPE, value.wireValue).apply()
+        }
+
+    var appLockHash: String
+        get() = prefs.getString(KEY_APP_LOCK_HASH, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_APP_LOCK_HASH, value).apply()
+        }
+
+    var appLockForConfirmations: Boolean
+        get() = prefs.getBoolean(KEY_APP_LOCK_CONFIRMATIONS, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_APP_LOCK_CONFIRMATIONS, value).apply()
+        }
+
+    val isAppLockEnabled: Boolean
+        get() = appLockType != AppLockType.NONE && appLockHash.isNotEmpty()
+
     companion object {
         val TEXT_SIZE_STEPS = listOf(85, 100, 115, 130, 150)
         val CURRENCY_PRESETS = listOf("₹", "$", "€", "£", "¥")
@@ -127,6 +148,9 @@ class SettingsStore(context: Context) {
         private const val KEY_NOTIF_OVERDUE_ONLY = "notif_overdue_only"
         private const val KEY_NOTIF_SYNC_ALERTS = "notif_sync_alerts"
         private const val KEY_LAST_DIGEST_DATE = "notif_last_digest_date"
+        private const val KEY_APP_LOCK_TYPE = "security_app_lock_type"
+        private const val KEY_APP_LOCK_HASH = "security_app_lock_hash"
+        private const val KEY_APP_LOCK_CONFIRMATIONS = "security_app_lock_confirmations"
 
         fun nearestStep(percent: Int): Int =
             TEXT_SIZE_STEPS.minBy { kotlin.math.abs(it - percent) }

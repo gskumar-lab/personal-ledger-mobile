@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gskumar.personalledger.BuildConfig
+import com.gskumar.personalledger.data.AppLockType
 import com.gskumar.personalledger.data.ConflictChoice
 import com.gskumar.personalledger.data.GitSyncState
 import com.gskumar.personalledger.data.SettingsStore
@@ -315,6 +316,8 @@ fun SettingsDialog(
     notifySyncAlerts: Boolean,
     checkingForUpdate: Boolean,
     updateStatusMessage: String?,
+    appLockType: AppLockType,
+    appLockForConfirmations: Boolean,
     onCurrencyChange: (String) -> Unit,
     onReminderDaysChange: (Int) -> Unit,
     onTextSizeChange: (Int) -> Unit,
@@ -323,6 +326,9 @@ fun SettingsDialog(
     onNotifyOverdueOnlyChange: (Boolean) -> Unit,
     onNotifySyncAlertsChange: (Boolean) -> Unit,
     onSendTestNotification: () -> Unit,
+    onSetupAppLock: () -> Unit,
+    onDisableAppLock: () -> Unit,
+    onAppLockForConfirmationsChange: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -489,28 +495,80 @@ fun SettingsDialog(
                 }
 
                 HorizontalDivider()
+                Text("Security / App Lock", fontWeight = FontWeight.SemiBold)
+                val lockEnabled = appLockType != AppLockType.NONE
+                Text(
+                    text = if (lockEnabled) "Enabled (${if (appLockType == AppLockType.PIN) "PIN" else "Pattern"})" else "Disabled",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (lockEnabled) GotGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onSetupAppLock,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (lockEnabled) "Change lock" else "Set PIN / Pattern")
+                    }
+                    if (lockEnabled) {
+                        OutlinedButton(
+                            onClick = onDisableAppLock,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Disable", color = GaveRed)
+                        }
+                    }
+                }
+                if (lockEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Require lock for confirmations", modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = appLockForConfirmations,
+                            onCheckedChange = onAppLockForConfirmationsChange
+                        )
+                    }
+                }
+
+                HorizontalDivider()
                 Text("App updates", fontWeight = FontWeight.SemiBold)
                 Text(
                     text = "Installed version: v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (checkingForUpdate) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Checking GitHub Releases…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (!updateStatusMessage.isNullOrEmpty()) {
+                    val isErr = updateStatusMessage.contains("failed", ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = (if (isErr) GaveRed else GotGreen).copy(alpha = 0.14f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = updateStatusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isErr) GaveRed else GotGreen,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
                 OutlinedButton(
                     onClick = onCheckForUpdates,
                     enabled = !checkingForUpdate,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (checkingForUpdate) "Checking GitHub Releases…" else "Check for updates")
-                }
-                if (checkingForUpdate) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                if (!updateStatusMessage.isNullOrEmpty()) {
-                    Text(
-                        text = updateStatusMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (updateStatusMessage.startsWith("Update check failed")) GaveRed else GotGreen
-                    )
+                    Text(if (checkingForUpdate) "Checking…" else "Check for updates")
                 }
             }
         },

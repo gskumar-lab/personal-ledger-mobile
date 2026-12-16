@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gskumar.personalledger.data.Account
+import com.gskumar.personalledger.data.AppLockType
 import com.gskumar.personalledger.data.Entry
 import com.gskumar.personalledger.data.EntryType
 import com.gskumar.personalledger.data.FilterMode
@@ -108,6 +109,10 @@ fun MainScreen(
 
     var confirmDeleteAccount by remember { mutableStateOf<Account?>(null) }
     var confirmRemoveEntry by remember { mutableStateOf<Pair<Account, Entry>?>(null) }
+    var confirmUndo by remember { mutableStateOf(false) }
+    var confirmRedo by remember { mutableStateOf(false) }
+    var pendingLockedAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var showSetupAppLock by remember { mutableStateOf(false) }
 
     var showReminders by remember { mutableStateOf(false) }
     var whatsappTarget by remember { mutableStateOf<Account?>(null) }
@@ -173,6 +178,14 @@ fun MainScreen(
         }
     }
 
+    fun runConfirmedAction(title: String, action: () -> Unit) {
+        if (state.appLockForConfirmations && state.appLockType != AppLockType.NONE) {
+            pendingLockedAction = title to action
+        } else {
+            action()
+        }
+    }
+
     BackHandler(enabled = showMobileDetail && state.activeTab == MainTab.CONTACTS) {
         showMobileDetail = false
     }
@@ -196,10 +209,10 @@ fun MainScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { viewModel.undo() }, enabled = state.canUndo) {
+                        IconButton(onClick = { confirmUndo = true }, enabled = state.canUndo) {
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                         }
-                        IconButton(onClick = { viewModel.redo() }, enabled = state.canRedo) {
+                        IconButton(onClick = { confirmRedo = true }, enabled = state.canRedo) {
                             Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
                         }
                         val reminderCount = state.totals.overdueCount + state.totals.dueSoonCount
@@ -311,7 +324,7 @@ fun MainScreen(
                             modifier = Modifier.weight(1f)
                         )
                         if (state.canUndo) {
-                            TextButton(onClick = { viewModel.undo() }) { Text("Undo") }
+                            TextButton(onClick = { confirmUndo = true }) { Text("Undo") }
                         }
                         TextButton(onClick = { viewModel.clearNotice() }) { Text("Dismiss") }
                     }
@@ -526,8 +539,10 @@ fun MainScreen(
             confirmLabel = "Delete",
             onDismiss = { confirmDeleteAccount = null },
             onConfirm = {
-                viewModel.deleteAccount(delAcc.id)
-                showMobileDetail = false
+                runConfirmedAction("Verify to delete ${delAcc.name}") {
+                    viewModel.deleteAccount(delAcc.id)
+                    showMobileDetail = false
+                }
             }
         )
     }
@@ -540,7 +555,57 @@ fun MainScreen(
             confirmLabel = "Remove",
             onDismiss = { confirmRemoveEntry = null },
             onConfirm = {
-                viewModel.removeEntry(remPair.first.id, remPair.second.id)
+                runConfirmedAction("Verify to remove entry") {
+                    viewModel.removeEntry(remPair.first.id, remPair.second.id)
+                }
+            }
+        )
+    }
+
+    if (confirmUndo) {
+        ConfirmDialog(
+            title = "Undo last change?",
+            message = "Revert the most recent ledger change.",
+            confirmLabel = "Undo",
+            onDismiss = { confirmUndo = false },
+            onConfirm = {
+                runConfirmedAction("Verify to undo") {
+                    viewModel.undo()
+                }
+            }
+        )
+    }
+
+    if (confirmRedo) {
+        ConfirmDialog(
+            title = "Redo last change?",
+            message = "Re-apply the most recently undone ledger change.",
+            confirmLabel = "Redo",
+            onDismiss = { confirmRedo = false },
+            onConfirm = {
+                runConfirmedAction("Verify to redo") {
+                    viewModel.redo()
+                }
+            }
+        )
+    }
+
+    val lockedAction = pendingLockedAction
+    if (lockedAction != null && state.appLockType != AppLockType.NONE) {
+        VerifyLockDialog(
+            title = lockedAction.first,
+            lockType = state.appLockType,
+            onVerify = { secret -> viewModel.verifyAppLockSecret(secret) },
+            onSuccess = lockedAction.second,
+            onDismiss = { pendingLockedAction = null }
+        )
+    }
+
+    if (showSetupAppLock) {
+        SetupAppLockDialog(
+            onDismiss = { showSetupAppLock = false },
+            onConfigured = { type, secret ->
+                viewModel.configureAppLock(type, secret)
             }
         )
     }
@@ -631,6 +696,8 @@ fun MainScreen(
             notifySyncAlerts = state.notifySyncAlerts,
             checkingForUpdate = state.checkingForUpdate,
             updateStatusMessage = state.updateStatusMessage,
+            appLockType = state.appLockType,
+            appLockForConfirmations = state.appLockForConfirmations,
             onCurrencyChange = { viewModel.setCurrency(it) },
             onReminderDaysChange = { viewModel.setReminderDays(it) },
             onTextSizeChange = { viewModel.setTextSize(it) },
@@ -639,6 +706,13 @@ fun MainScreen(
             onNotifyOverdueOnlyChange = { viewModel.setNotifyOverdueOnly(it) },
             onNotifySyncAlertsChange = { viewModel.setNotifySyncAlerts(it) },
             onSendTestNotification = { viewModel.sendTestNotification() },
+            onSetupAppLock = { showSetupAppLock = true },
+            onDisableAppLock = {
+                runConfirmedAction("Verify to disable App Lock") {
+                    viewModel.configureAppLock(AppLockType.NONE, "")
+                }
+            },
+            onAppLockForConfirmationsChange = { viewModel.setAppLockForConfirmations(it) },
             onCheckForUpdates = { viewModel.checkForUpdates() },
             onDismiss = { showSettingsDialog = false }
         )
@@ -677,7 +751,7 @@ private fun HeaderTotalItem(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = color
         )

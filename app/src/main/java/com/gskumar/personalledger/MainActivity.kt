@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gskumar.personalledger.notifications.LedgerNotifier
+import com.gskumar.personalledger.ui.AppLockScreen
 import com.gskumar.personalledger.ui.LedgerViewModel
 import com.gskumar.personalledger.ui.MainScreen
 import com.gskumar.personalledger.ui.NotificationLaunchTarget
@@ -27,11 +28,18 @@ class MainActivity : ComponentActivity() {
             val vm: LedgerViewModel = viewModel()
             val state by vm.uiState.collectAsState()
             PersonalLedgerTheme(textSizePercent = state.textSizePercent) {
-                MainScreen(
-                    viewModel = vm,
-                    launchTarget = launchTarget,
-                    onLaunchTargetConsumed = { launchTarget = null }
-                )
+                if (state.isAppLocked) {
+                    AppLockScreen(
+                        lockType = state.appLockType,
+                        onVerify = { secret -> vm.verifyAppLockSecret(secret) }
+                    )
+                } else {
+                    MainScreen(
+                        viewModel = vm,
+                        launchTarget = launchTarget,
+                        onLaunchTargetConsumed = { launchTarget = null }
+                    )
+                }
             }
         }
     }

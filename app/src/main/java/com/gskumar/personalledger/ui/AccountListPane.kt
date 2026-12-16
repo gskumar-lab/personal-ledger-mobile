@@ -128,7 +128,7 @@ fun AccountListPane(
                         }
                         Text(
                             text = if (rem == 0L) "Settled" else LedgerFormat.formatMinor(rem, currency, signedPrefix = true),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = balColor
                         )

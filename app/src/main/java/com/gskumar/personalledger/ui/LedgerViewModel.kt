@@ -8,6 +8,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gskumar.personalledger.BuildConfig
 import com.gskumar.personalledger.data.Account
+import com.gskumar.personalledger.data.AppLockHelper
+import com.gskumar.personalledger.data.AppLockType
 import com.gskumar.personalledger.data.ConflictChoice
 import com.gskumar.personalledger.data.DaybookRange
 import com.gskumar.personalledger.data.DaybookResult
@@ -80,7 +82,10 @@ data class LedgerUiState(
     val updateStatusMessage: String? = null,
     val availableUpdate: UpdateCheckResult.UpdateAvailable? = null,
     val downloadingUpdate: Boolean = false,
-    val downloadProgress: Int? = null
+    val downloadProgress: Int? = null,
+    val appLockType: AppLockType = AppLockType.NONE,
+    val appLockForConfirmations: Boolean = false,
+    val isAppLocked: Boolean = false
 )
 
 class LedgerViewModel(application: Application) : AndroidViewModel(application) {
@@ -96,6 +101,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         engine.load()
+        _uiState.value = _uiState.value.copy(isAppLocked = settings.isAppLockEnabled)
         refreshUiState()
         ReminderScheduler.syncSchedule(application, settings)
         viewModelScope.launch {
@@ -139,7 +145,9 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             notificationsEnabled = settings.notificationsEnabled,
             notificationHour = settings.notificationHour,
             notifyOverdueOnly = settings.notifyOverdueOnly,
-            notifySyncAlerts = settings.notifySyncAlerts
+            notifySyncAlerts = settings.notifySyncAlerts,
+            appLockType = if (settings.isAppLockEnabled) settings.appLockType else AppLockType.NONE,
+            appLockForConfirmations = settings.appLockForConfirmations
         )
     }
 
@@ -347,6 +355,29 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         refreshUiState()
     }
 
+    fun configureAppLock(type: AppLockType, secret: String) {
+        settings.appLockType = type
+        settings.appLockHash = if (type == AppLockType.NONE) "" else AppLockHelper.hashSecret(secret)
+        if (type == AppLockType.NONE) {
+            settings.appLockForConfirmations = false
+        }
+        _uiState.value = _uiState.value.copy(isAppLocked = false)
+        refreshUiState()
+    }
+
+    fun setAppLockForConfirmations(enabled: Boolean) {
+        settings.appLockForConfirmations = enabled && settings.isAppLockEnabled
+        refreshUiState()
+    }
+
+    fun verifyAppLockSecret(secret: String): Boolean {
+        val ok = AppLockHelper.verifySecret(secret, settings.appLockHash)
+        if (ok && _uiState.value.isAppLocked) {
+            _uiState.value = _uiState.value.copy(isAppLocked = false)
+        }
+        return ok
+    }
+
     fun sendTestNotification() {
         val app = getApplication<Application>()
         val digest = ReminderDigest.buildDigest(
@@ -385,23 +416,32 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             res.onSuccess { result ->
                 when (result) {
                     is UpdateCheckResult.UpToDate -> {
+                        val msg = "You're up to date (v${result.currentVersion})."
+                        engine.setNotice(msg, NoticeKind.INFO)
                         _uiState.value = _uiState.value.copy(
                             checkingForUpdate = false,
-                            updateStatusMessage = "You're up to date (v${result.currentVersion})."
+                            updateStatusMessage = msg,
+                            notice = engine.lastNotice
                         )
                     }
                     is UpdateCheckResult.UpdateAvailable -> {
+                        val msg = "Update available: ${result.latestVersion}"
+                        engine.setNotice(msg, NoticeKind.SUCCESS)
                         _uiState.value = _uiState.value.copy(
                             checkingForUpdate = false,
-                            updateStatusMessage = "Update available: ${result.latestVersion}",
-                            availableUpdate = result
+                            updateStatusMessage = msg,
+                            availableUpdate = result,
+                            notice = engine.lastNotice
                         )
                     }
                 }
             }.onFailure { err ->
+                val msg = "Update check failed: ${err.message}"
+                engine.setNotice(msg, NoticeKind.ERROR)
                 _uiState.value = _uiState.value.copy(
                     checkingForUpdate = false,
-                    updateStatusMessage = "Update check failed: ${err.message}"
+                    updateStatusMessage = msg,
+                    notice = engine.lastNotice
                 )
             }
         }
