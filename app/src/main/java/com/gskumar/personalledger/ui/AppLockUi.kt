@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,16 +59,19 @@ fun PinPad(
     errorText: String? = null
 ) {
     Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 340.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val dots = maxOf(4, pin.length)
             for (i in 0 until dots) {
                 val filled = i < pin.length
                 Box(
                     modifier = Modifier
-                        .size(14.dp)
+                        .size(16.dp)
                         .clip(CircleShape)
                         .background(
                             if (filled) MaterialTheme.colorScheme.primary
@@ -87,14 +92,18 @@ fun PinPad(
             listOf("DEL", "0", "OK")
         )
         rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 row.forEach { key ->
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(16.dp),
                         color = if (key == "OK") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
-                            .size(58.dp)
-                            .clip(CircleShape)
+                            .weight(1f)
+                            .height(60.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable {
                                 when (key) {
                                     "DEL" -> if (pin.isNotEmpty()) onPinChange(pin.dropLast(1))
@@ -117,7 +126,7 @@ fun PinPad(
                                 )
                                 else -> Text(
                                     text = key,
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -154,10 +163,15 @@ fun PatternGrid(
             )
         }
 
-        Canvas(
-            modifier = modifier
-                .size(220.dp)
-                .pointerInput(Unit) {
+        BoxWithConstraints(
+            modifier = modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val gridSize = minOf(maxWidth, 280.dp)
+            Canvas(
+                modifier = Modifier
+                    .size(gridSize)
+                    .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { start ->
                             selected.clear()
@@ -227,6 +241,7 @@ fun PatternGrid(
                     center = center
                 )
             }
+        }
         }
     }
 }
