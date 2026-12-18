@@ -50,6 +50,14 @@ data class LedgerTotals(
     val netBalanceMinor: Long get() = toReceiveMinor - toPayMinor
 }
 
+data class HistoryPreview(
+    val isRedo: Boolean,
+    val whatItDoes: String,
+    val whoItAffects: String,
+    val changes: List<String>,
+    val resultLines: List<String>
+)
+
 class LedgerEngine(
     val dataDirectory: File,
     private val todayProvider: () -> LocalDate = { LocalDate.now() }
@@ -712,6 +720,152 @@ class LedgerEngine(
         ensureSelection()
         lastNotice = LedgerNotice("Undone.", NoticeKind.INFO)
         return true
+    }
+
+    fun previewUndo(): HistoryPreview? =
+        undoStack.lastOrNull()?.let { buildHistoryPreview(isRedo = false, target = it) }
+
+    fun previewRedo(): HistoryPreview? =
+        redoStack.lastOrNull()?.let { buildHistoryPreview(isRedo = true, target = it) }
+
+    private fun buildHistoryPreview(isRedo: Boolean, target: List<Account>): HistoryPreview {
+        val currentMap = allAccounts.associateBy { it.id }
+        val targetMap = target.associateBy { it.id }
+
+        val addedInTarget = target.filter { it.id !in currentMap }
+        val removedFromTarget = allAccounts.filter { it.id !in targetMap }
+        val commonIds = allAccounts.map { it.id }.filter { it in targetMap }
+
+        val affectedNames = mutableListOf<String>()
+        val changes = mutableListOf<String>()
+        val whatParts = mutableListOf<String>()
+        val resultLines = mutableListOf<String>()
+
+        for (acc in addedInTarget) {
+            affectedNames.add(acc.name)
+            whatParts.add(if (isRedo) "Re-add account" else "Restore deleted account")
+            val rem = LedgerFormat.formatMinor(acc.remainingMinor(), currency, signedPrefix = true)
+            changes.add("Restores ${acc.name} (${acc.entries.size} ${if (acc.entries.size == 1) "entry" else "entries"}, balance $rem)")
+            resultLines.add("${acc.name} balance: $rem")
+        }
+
+        for (acc in removedFromTarget) {
+            affectedNames.add(acc.name)
+            whatParts.add("Remove account")
+            val rem = LedgerFormat.formatMinor(acc.remainingMinor(), currency, signedPrefix = true)
+            changes.add("Removes ${acc.name} (was $rem, ${acc.entries.size} ${if (acc.entries.size == 1) "entry" else "entries"})")
+            resultLines.add("${acc.name}: removed from ledger")
+        }
+
+        for (id in commonIds) {
+            val curAcc = currentMap.getValue(id)
+            val tgtAcc = targetMap.getValue(id)
+            val curEntries = curAcc.entries.associateBy { it.id }
+            val tgtEntries = tgtAcc.entries.associateBy { it.id }
+
+            val restoredEntries = tgtAcc.entries.filter { it.id !in curEntries }
+            val removedEntries = curAcc.entries.filter { it.id !in tgtEntries }
+            val modifiedEntries = tgtAcc.entries.filter { tEntry ->
+                val cEntry = curEntries[tEntry.id]
+                cEntry != null && !cEntry.contentEquals(tEntry)
+            }
+            val metaChanged = !curAcc.metadataEquals(tgtAcc)
+
+            if (restoredEntries.isEmpty() && removedEntries.isEmpty() && modifiedEntries.isEmpty() && !metaChanged) {
+                continue
+            }
+
+            affectedNames.add(tgtAcc.name)
+
+            for (e in restoredEntries) {
+                whatParts.add(if (isRedo) "Re-apply entry" else "Restore removed entry")
+                changes.add("Restores entry: ${formatEntryBrief(e)}")
+            }
+            for (e in removedEntries) {
+                whatParts.add(if (isRedo) "Remove entry" else "Revert logged entry")
+                changes.add("Removes entry: ${formatEntryBrief(e)}")
+            }
+            for (tgtE in modifiedEntries) {
+                val curE = curEntries.getValue(tgtE.id)
+                whatParts.add(if (isRedo) "Re-apply entry edit" else "Revert entry edit")
+                changes.add("Entry ${curE.date}: ${formatEntryBrief(curE)} → ${formatEntryBrief(tgtE)}")
+            }
+            if (metaChanged) {
+                whatParts.add(if (isRedo) "Re-apply account edit" else "Revert account edit")
+                if (curAcc.name != tgtAcc.name) changes.add("Name: ${curAcc.name} → ${tgtAcc.name}")
+                if (curAcc.dueDate != tgtAcc.dueDate) {
+                    changes.add("Due date: ${curAcc.dueDate.ifEmpty { "none" }} → ${tgtAcc.dueDate.ifEmpty { "none" }}")
+                }
+                if (curAcc.phone != tgtAcc.phone) {
+                    changes.add("Phone: ${curAcc.phone.ifEmpty { "none" }} → ${tgtAcc.phone.ifEmpty { "none" }}")
+                }
+                if (curAcc.tags != tgtAcc.tags) {
+                    changes.add("Tags: ${curAcc.tags.joinToString(", ").ifEmpty { "none" }} → ${tgtAcc.tags.joinToString(", ").ifEmpty { "none" }}")
+                }
+                if (curAcc.info != tgtAcc.info) {
+                    changes.add("Notes updated")
+                }
+            }
+
+            val curRem = curAcc.remainingMinor()
+            val tgtRem = tgtAcc.remainingMinor()
+            if (curRem != tgtRem) {
+                val beforeStr = LedgerFormat.formatMinor(curRem, currency, signedPrefix = true)
+                val afterStr = LedgerFormat.formatMinor(tgtRem, currency, signedPrefix = true)
+                changes.add("Contact balance: $beforeStr → $afterStr")
+                val standing = when {
+                    tgtRem == 0L -> "${tgtAcc.name}: Settled"
+                    tgtRem > 0L -> "${tgtAcc.name} owes you ${LedgerFormat.formatMinor(tgtRem, currency)}"
+                    else -> "You owe ${tgtAcc.name} ${LedgerFormat.formatMinor(-tgtRem, currency)}"
+                }
+                resultLines.add(standing)
+            }
+        }
+
+        val curTotals = computeTotalsFor(allAccounts)
+        val tgtTotals = computeTotalsFor(target)
+        val curNet = LedgerFormat.formatMinor(curTotals.netBalanceMinor, currency, signedPrefix = true)
+        val tgtNet = LedgerFormat.formatMinor(tgtTotals.netBalanceMinor, currency, signedPrefix = true)
+        if (curTotals.netBalanceMinor != tgtTotals.netBalanceMinor) {
+            resultLines.add("Ledger Net: $curNet → $tgtNet")
+        } else {
+            resultLines.add("Ledger Net remains $tgtNet")
+        }
+
+        val what = whatParts.distinct().let { parts ->
+            when {
+                parts.isEmpty() -> if (isRedo) "Redo last change" else "Undo last change"
+                parts.size == 1 -> parts.first()
+                else -> if (isRedo) "Redo multiple changes" else "Revert multiple changes"
+            }
+        }
+        val who = affectedNames.distinct().ifEmpty { listOf("Ledger") }.joinToString(", ")
+
+        return HistoryPreview(
+            isRedo = isRedo,
+            whatItDoes = what,
+            whoItAffects = who,
+            changes = changes.ifEmpty { listOf("Restores previous snapshot") },
+            resultLines = resultLines
+        )
+    }
+
+    private fun formatEntryBrief(entry: Entry): String {
+        val dir = if (entry.type == EntryType.GAVE) "You Gave" else "You Got"
+        val amt = LedgerFormat.formatMinor(entry.amountMinor, currency)
+        val descPart = if (entry.desc.isNotEmpty()) " (${entry.desc})" else ""
+        return "$dir $amt on ${entry.date}$descPart"
+    }
+
+    private fun computeTotalsFor(accounts: List<Account>): LedgerTotals {
+        var toReceive = 0L
+        var toPay = 0L
+        for (acc in accounts) {
+            val rem = acc.remainingMinor()
+            if (rem > 0L) toReceive += rem
+            else if (rem < 0L) toPay += -rem
+        }
+        return LedgerTotals(toReceiveMinor = toReceive, toPayMinor = toPay)
     }
 
     fun redo(): Boolean {

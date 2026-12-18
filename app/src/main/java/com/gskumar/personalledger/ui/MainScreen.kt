@@ -564,31 +564,37 @@ fun MainScreen(
     }
 
     if (confirmUndo) {
-        ConfirmDialog(
-            title = "Undo last change?",
-            message = "Revert the most recent ledger change.",
-            confirmLabel = "Undo",
-            onDismiss = { confirmUndo = false },
-            onConfirm = {
-                runConfirmedAction("Verify to undo") {
-                    viewModel.undo()
+        val preview = viewModel.undoPreview()
+        if (preview != null) {
+            HistoryConfirmDialog(
+                preview = preview,
+                onDismiss = { confirmUndo = false },
+                onConfirm = {
+                    runConfirmedAction("Verify to undo") {
+                        viewModel.undo()
+                    }
                 }
-            }
-        )
+            )
+        } else {
+            confirmUndo = false
+        }
     }
 
     if (confirmRedo) {
-        ConfirmDialog(
-            title = "Redo last change?",
-            message = "Re-apply the most recently undone ledger change.",
-            confirmLabel = "Redo",
-            onDismiss = { confirmRedo = false },
-            onConfirm = {
-                runConfirmedAction("Verify to redo") {
-                    viewModel.redo()
+        val preview = viewModel.redoPreview()
+        if (preview != null) {
+            HistoryConfirmDialog(
+                preview = preview,
+                onDismiss = { confirmRedo = false },
+                onConfirm = {
+                    runConfirmedAction("Verify to redo") {
+                        viewModel.redo()
+                    }
                 }
-            }
-        )
+            )
+        } else {
+            confirmRedo = false
+        }
     }
 
     val lockedAction = pendingLockedAction

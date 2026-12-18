@@ -166,4 +166,38 @@ class LedgerEngineTest {
         assertTrue(waUrl.startsWith("https://wa.me/919876543210?text="))
         assertFalse(waUrl.contains("+"))
     }
+
+    @Test
+    fun previewUndoAndRedo_describeExactActionContactChangesAndResult() {
+        val engine = newEngine()
+        assertNull(engine.previewUndo())
+        assertNull(engine.previewRedo())
+
+        assertNull(engine.addAccount("Asha", "500", "2026-12-20", "Rent", "", "rent"))
+        val accId = engine.selectedId
+        val addUndo = engine.previewUndo()
+        assertNotNull(addUndo)
+        assertFalse(addUndo!!.isRedo)
+        assertEquals("Remove account", addUndo.whatItDoes)
+        assertEquals("Asha", addUndo.whoItAffects)
+        assertTrue(addUndo.changes.any { it.contains("Removes Asha") })
+        assertTrue(addUndo.resultLines.any { it.contains("Ledger Net:") })
+
+        assertNull(engine.logEntry(accId, EntryType.GOT, "200", "2026-12-11", "UPI"))
+        val entryUndo = engine.previewUndo()
+        assertNotNull(entryUndo)
+        assertEquals("Revert logged entry", entryUndo!!.whatItDoes)
+        assertEquals("Asha", entryUndo.whoItAffects)
+        assertTrue(entryUndo.changes.any { it.contains("Removes entry: You Got") && it.contains("UPI") })
+        assertTrue(entryUndo.changes.any { it.contains("Contact balance:") })
+        assertTrue(entryUndo.resultLines.any { it.contains("Asha owes you") })
+
+        assertTrue(engine.undo())
+        val redoPrev = engine.previewRedo()
+        assertNotNull(redoPrev)
+        assertTrue(redoPrev!!.isRedo)
+        assertEquals("Re-apply entry", redoPrev.whatItDoes)
+        assertEquals("Asha", redoPrev.whoItAffects)
+        assertTrue(redoPrev.changes.any { it.contains("Restores entry: You Got") })
+    }
 }

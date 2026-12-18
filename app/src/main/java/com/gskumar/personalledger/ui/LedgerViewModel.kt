@@ -18,6 +18,7 @@ import com.gskumar.personalledger.data.FilterMode
 import com.gskumar.personalledger.data.GitCredentials
 import com.gskumar.personalledger.data.GitSyncManager
 import com.gskumar.personalledger.data.GitSyncState
+import com.gskumar.personalledger.data.HistoryPreview
 import com.gskumar.personalledger.data.LedgerEngine
 import com.gskumar.personalledger.data.LedgerNotice
 import com.gskumar.personalledger.data.LedgerTotals
@@ -284,6 +285,10 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
         return err
     }
+
+    fun undoPreview(): HistoryPreview? = engine.previewUndo()
+
+    fun redoPreview(): HistoryPreview? = engine.previewRedo()
 
     fun undo() {
         if (engine.undo()) {
