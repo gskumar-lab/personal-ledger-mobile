@@ -249,40 +249,32 @@ fun MainScreen(
                     }
                 )
 
-                // Header totals strip
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
+                // Header totals strip (3 individual boxes)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HeaderTotalItem(
-                            label = "TO RECEIVE",
-                            value = LedgerFormat.formatMinor(state.totals.toReceiveMinor, state.currency),
-                            color = GotGreen,
-                            alignment = Alignment.Start,
-                            modifier = Modifier.weight(1f)
-                        )
-                        HeaderTotalItem(
-                            label = "TO GIVE",
-                            value = LedgerFormat.formatMinor(state.totals.toPayMinor, state.currency),
-                            color = GaveRed,
-                            alignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        )
-                        HeaderTotalItem(
-                            label = "NET",
-                            value = LedgerFormat.formatMinor(state.totals.netBalanceMinor, state.currency, signedPrefix = true),
-                            color = if (state.totals.netBalanceMinor >= 0L) GotGreen else GaveRed,
-                            alignment = Alignment.End,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    HeaderTotalItem(
+                        label = "TO RECEIVE",
+                        value = LedgerFormat.formatMinor(state.totals.toReceiveMinor, state.currency),
+                        color = GotGreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HeaderTotalItem(
+                        label = "TO GIVE",
+                        value = LedgerFormat.formatMinor(state.totals.toPayMinor, state.currency),
+                        color = GaveRed,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HeaderTotalItem(
+                        label = "NET",
+                        value = LedgerFormat.formatMinor(state.totals.netBalanceMinor, state.currency, signedPrefix = true),
+                        color = if (state.totals.netBalanceMinor >= 0L) GotGreen else GaveRed,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 TabRow(selectedTabIndex = state.activeTab.ordinal) {
@@ -751,31 +743,44 @@ private fun HeaderTotalItem(
     label: String,
     value: String,
     color: androidx.compose.ui.graphics.Color,
-    alignment: Alignment.Horizontal,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Surface(
         modifier = modifier,
-        horizontalAlignment = alignment
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+        )
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            fontSize = 21.sp,
-            lineHeight = 25.sp,
-            letterSpacing = (-0.4).sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                fontSize = 21.sp,
+                lineHeight = 25.sp,
+                letterSpacing = (-0.4).sp,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
