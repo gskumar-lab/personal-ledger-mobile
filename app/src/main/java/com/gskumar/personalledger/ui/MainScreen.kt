@@ -66,7 +66,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gskumar.personalledger.data.Account
 import com.gskumar.personalledger.data.AppLockType
 import com.gskumar.personalledger.data.Entry
@@ -205,18 +207,18 @@ fun MainScreen(
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(LedgerGold)
                             )
-                            Text("LEDGER", fontWeight = FontWeight.Bold)
+                            Text("LEDGER", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     },
                     actions = {
-                        IconButton(onClick = { confirmUndo = true }, enabled = state.canUndo) {
+                        IconButton(onClick = { confirmUndo = true }, enabled = state.canUndo, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                         }
-                        IconButton(onClick = { confirmRedo = true }, enabled = state.canRedo) {
+                        IconButton(onClick = { confirmRedo = true }, enabled = state.canRedo, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
                         }
                         val reminderCount = state.totals.overdueCount + state.totals.dueSoonCount
-                        IconButton(onClick = { showReminders = true }) {
+                        IconButton(onClick = { showReminders = true }, modifier = Modifier.size(40.dp)) {
                             BadgedBox(
                                 badge = {
                                     if (reminderCount > 0) {
@@ -227,7 +229,7 @@ fun MainScreen(
                                 Icon(Icons.Default.Notifications, contentDescription = "Reminders")
                             }
                         }
-                        IconButton(onClick = { showSyncDialog = true }) {
+                        IconButton(onClick = { showSyncDialog = true }, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 Icons.Default.CloudSync,
                                 contentDescription = "Git Sync",
@@ -238,10 +240,10 @@ fun MainScreen(
                                 }
                             )
                         }
-                        IconButton(onClick = { showExportDialog = true }) {
+                        IconButton(onClick = { showExportDialog = true }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.Default.FileDownload, contentDescription = "Export")
                         }
-                        IconButton(onClick = { showSettingsDialog = true }) {
+                        IconButton(onClick = { showSettingsDialog = true }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.Default.Settings, contentDescription = "Settings")
                         }
                     }
@@ -255,23 +257,30 @@ fun MainScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         HeaderTotalItem(
                             label = "TO RECEIVE",
                             value = LedgerFormat.formatMinor(state.totals.toReceiveMinor, state.currency),
-                            color = GotGreen
+                            color = GotGreen,
+                            alignment = Alignment.Start,
+                            modifier = Modifier.weight(1f)
                         )
                         HeaderTotalItem(
                             label = "TO GIVE",
                             value = LedgerFormat.formatMinor(state.totals.toPayMinor, state.currency),
-                            color = GaveRed
+                            color = GaveRed,
+                            alignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f)
                         )
                         HeaderTotalItem(
                             label = "NET",
                             value = LedgerFormat.formatMinor(state.totals.netBalanceMinor, state.currency, signedPrefix = true),
-                            color = if (state.totals.netBalanceMinor >= 0L) GotGreen else GaveRed
+                            color = if (state.totals.netBalanceMinor >= 0L) GotGreen else GaveRed,
+                            alignment = Alignment.End,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -741,19 +750,31 @@ fun MainScreen(
 private fun HeaderTotalItem(
     label: String,
     value: String,
-    color: androidx.compose.ui.graphics.Color
+    color: androidx.compose.ui.graphics.Color,
+    alignment: Alignment.Horizontal,
+    modifier: Modifier = Modifier
 ) {
-    Column {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = alignment
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
         )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
+            fontSize = 21.sp,
+            lineHeight = 25.sp,
+            letterSpacing = (-0.4).sp,
             fontWeight = FontWeight.Bold,
-            color = color
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
